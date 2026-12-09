@@ -19,18 +19,31 @@ import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from typing import TypedDict
 
 
 CHUNK_SIZE = 1024 * 1024
 TIMEOUT = 120
 
 
-def asset_name(filename):
+class DownloadInfo(TypedDict):
+    retrieved_at: str
+    sha256: str
+    size: int
+
+
+class FileEntry(DownloadInfo):
+    asset: str
+    filename: str
+    source_url: str
+
+
+def asset_name(filename: str) -> str:
     return re.sub(r'[^A-Za-z0-9._-]', '.', filename)
 
 
-def read_url_list(path):
-    entries = []
+def read_url_list(path: str | Path) -> list[tuple[str, str]]:
+    entries: list[tuple[str, str]] = []
     with open(path, encoding='utf-8') as f:
         for line in f:
             line = line.strip()
@@ -49,7 +62,7 @@ def read_url_list(path):
     return entries
 
 
-def check_names(entries):
+def check_names(entries: list[tuple[str, str]]) -> None:
     filenames = [filename for _, filename in entries]
     assets = [asset_name(filename) for filename in filenames]
     for name in filenames:
@@ -61,7 +74,7 @@ def check_names(entries):
         raise ValueError('Two files map to the same asset name')
 
 
-def download(url, target):
+def download(url: str, target: Path) -> DownloadInfo:
     digest = hashlib.sha256()
     size = 0
     retrieved_at = datetime.datetime.now(datetime.timezone.utc)
@@ -84,14 +97,14 @@ def download(url, target):
     }
 
 
-def main(url_list, outdir):
+def main(url_list: str | Path, outdir: str | Path) -> None:
     entries = read_url_list(url_list)
     check_names(entries)
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     if any(outdir.iterdir()):
         raise SystemExit(f'{outdir} is not empty')
-    files = []
+    files: list[FileEntry] = []
     for url, filename in entries:
         print(f'Downloading {url}', file=sys.stderr)
         info = download(url, outdir / filename)
@@ -99,7 +112,9 @@ def main(url_list, outdir):
             'asset': asset_name(filename),
             'filename': filename,
             'source_url': url,
-            **info,
+            'retrieved_at': info['retrieved_at'],
+            'sha256': info['sha256'],
+            'size': info['size'],
         })
     with open(outdir / 'manifest.json', 'x', encoding='utf-8') as f:
         json.dump({'files': files}, f, indent=2)
