@@ -38,10 +38,22 @@ SHA-256 checksum it has pinned, and caches them.
 Released files are never replaced. A changed or added file means a new
 release tag.
 
-## Files in release v1
+## Versioning
+
+Release tags follow [Semantic Versioning](https://semver.org/) (`vMAJOR.MINOR.PATCH`),
+read from the point of view of a test suite that pins the files of a release:
+
+- **MAJOR**: a file of the previous release is missing or has different
+  content. Snapshots built on it have to be regenerated.
+- **MINOR**: files were added; every file of the previous release is still
+  there, byte for byte.
+- **PATCH**: the files are identical; only the manifest's metadata or the
+  release notes were corrected.
+
+## Files in release v1.0.0
 
 Original URL, retrieval time and checksum of each file. The same data is in
-[`releases/v1/manifest.json`](releases/v1/manifest.json).
+[`releases/v1.0.0/manifest.json`](releases/v1.0.0/manifest.json).
 
 | File | Original URL | Retrieved at (UTC) | Size (bytes) | SHA-256 |
 |---|---|---|---|---|
