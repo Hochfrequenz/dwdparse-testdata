@@ -1,0 +1,35 @@
+# Not an installable package: this file only gives uv the dev environment
+# of the dwdparse safety net (see README.md). dwdparse itself is installed
+# from the checkout under test.
+[project]
+name = "dwdparse-testdata"
+version = "0"
+description = "Safety net for dwdparse: snapshot tests against frozen DWD files."
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["h5py", "ijson", "mypy", "pyfive", "pytest", "ruff", "syrupy"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 79
+target-version = "py311"
+# The dwdparse checkout under test is not ours to lint
+extend-exclude = ["dwdparse-src"]
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I"]
+
+[tool.ruff.lint.isort]
+lines-after-imports = 2
+# Installed from the checkout under test, but the same group as in dwdparse
+known-first-party = ["dwdparse"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "large: needs frozen real DWD files (downloaded once, cached)",
+]

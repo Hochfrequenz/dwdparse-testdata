@@ -1,0 +1,73 @@
+name: Check dwdparse output
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: dwdparse repository to test (owner/name)
+        default: jdemaeyer/dwdparse
+      ref:
+        description: Branch, tag or commit to test
+        default: master
+  schedule:
+    - cron: "17 5 * * 1"
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check out dwdparse
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ inputs.repository || 'jdemaeyer/dwdparse' }}
+          ref: ${{ inputs.ref || 'master' }}
+          path: dwdparse-src
+          persist-credentials: false
+      - name: Set up uv with Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+          # A hand-started run may test any ref: it must not write caches
+          # that later scheduled runs restore
+          save-cache: ${{ github.event_name != 'workflow_dispatch' }}
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Install the dwdparse checkout
+        run: uv pip install --no-deps ./dwdparse-src
+      - name: Record what is tested
+        env:
+          REPOSITORY: ${{ inputs.repository || 'jdemaeyer/dwdparse' }}
+          REF: ${{ inputs.ref || 'master' }}
+        run: |
+          {
+            echo "Tested dwdparse: \`$REPOSITORY\` at \`$REF\`"
+            echo "Commit: \`$(git -C dwdparse-src rev-parse HEAD)\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Safe to share with hand-started runs: every file is verified against
+      # the SHA-256 of the manifest each time it is used
+      - name: Cache the frozen DWD files
+        uses: actions/cache@v6
+        with:
+          path: .cache/testdata
+          key: testdata-${{ hashFiles('releases/*/manifest.json') }}
+      - name: Lint
+        run: uv run --no-sync ruff check .
+      - name: Test
+        env:
+          DWDPARSE_SRC: dwdparse-src
+        run: uv run --no-sync pytest

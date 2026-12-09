@@ -2,7 +2,9 @@
 
 Frozen copies of files from the [DWD Open Data server](https://opendata.dwd.de/),
 used as test fixtures for the snapshot tests of
-[dwdparse](https://github.com/jdemaeyer/dwdparse).
+[dwdparse](https://github.com/jdemaeyer/dwdparse). The snapshot tests
+themselves are in this repository too, see
+[Safety net for dwdparse](#safety-net-for-dwdparse).
 
 DWD overwrites or removes most of its files within hours or days. Snapshot
 tests need the same input on every run, so the inputs are frozen here.
@@ -32,8 +34,8 @@ as set out in the [DWD legal notice](https://www.dwd.de/copyright).
 ## How the files are used
 
 The files are attached to [releases](../../releases) of this repository, not
-committed to git. The dwdparse test suite downloads them by URL, verifies the
-SHA-256 checksum it has pinned, and caches them.
+committed to git. The safety net below downloads them by URL, verifies the
+SHA-256 checksum from the manifest of the release, and caches them.
 
 Released files are never replaced. A changed or added file means a new
 release tag.
@@ -49,6 +51,9 @@ read from the point of view of a test suite that pins the files of a release:
   there, byte for byte.
 - **PATCH**: the files are identical; only the manifest's metadata or the
   release notes were corrected.
+
+Snapshots and tests are not part of the data version; a release tag versions
+the files only.
 
 ## Files in release v1.0.0
 
@@ -81,3 +86,80 @@ Original URL, retrieval time and checksum of each file. The same data is in
 | `station_list.html` | <https://www.dwd.de/DE/leistungen/klimadatendeutschland/statliste/statlex_html.html?view=nasPublication> | 2026-12-09T13:42:43Z | 5880529 | `4926bda03db77d16e0aab986cb105ad13fb5dde2ee00b578e79961e98fcd5af8` |
 
 The release asset of `Z__C_EDZW_20261209130000_bda01,synop_bufr_GER_999999_999999__MW_741.json.bz2` is named `Z__C_EDZW_20261209130000_bda01.synop_bufr_GER_999999_999999__MW_741.json.bz2`.
+
+## Safety net for dwdparse
+
+Snapshot tests that pin everything the parsers of
+[dwdparse](https://github.com/jdemaeyer/dwdparse) emit, so that a change in
+parser output is noticed. They run against any dwdparse checkout; no code of
+dwdparse is copied here. The snapshots of the small fixtures do contain the
+parsed content of dwdparse's own DWD fixtures (`tests/data`), including the
+text of the official warnings in those fixtures. Only the digest of the large
+CAP file stores warning text as hashes.
+
+What is checked:
+
+- Small fixtures (`tests/data` of the dwdparse checkout): the full output of
+  each parser is compared with a snapshot. Radar grids are summarised (shape,
+  value range, hash).
+- The 22 large files of release `v1.0.0` (about 154 MB, downloaded once,
+  verified against `releases/v1.0.0/manifest.json` and cached in
+  `.cache/testdata/`): the snapshot holds a digest per file, namely record
+  count, one hash over all records, a per-field summary and the first and last
+  records. These tests use the frozen DWD station list instead of the
+  five-station mock.
+- Coverage guards: every parser class needs a small and a large case (or a
+  stated exemption), every frozen file must be used, and the installed
+  `dwdparse` must be the checkout under test.
+
+### Run it locally
+
+    git clone https://github.com/jdemaeyer/dwdparse ../dwdparse
+    uv sync
+    uv pip install --no-deps ../dwdparse
+    DWDPARSE_SRC=../dwdparse uv run --no-sync pytest
+
+`DWDPARSE_SRC` is required; without it the tests fail with an error that says
+so. Run `uv pip install --no-deps ../dwdparse` again after every change in
+the checkout, as the tests check that the installed code is the code in
+`DWDPARSE_SRC`. Add `-m "not large"` for the quick run without the large
+files (the tests marked `large` are the ones that need them). Set
+`DWDPARSE_TESTDATA_DIR` to cache the large files somewhere else. A missing or
+corrupt file makes the tests fail; they are never skipped.
+
+### Check a branch or fork before a pull request
+
+Run the workflow "Check dwdparse output" by hand (Actions tab, "Run
+workflow") and enter `repository` (for example `yourname/dwdparse`) and `ref`
+(a branch, tag or commit). The summary of the run names the repository, ref
+and commit that were tested.
+
+### A red scheduled run
+
+The workflow also runs every Monday and on every pull request here, against
+`master` of `jdemaeyer/dwdparse`. A red run means the parser output of
+dwdparse differs from the snapshots (or a file could not be downloaded). Look
+at the diff in the log. If the change is a bug, report it to dwdparse. If it
+is intended, update the snapshots as described next.
+
+### Update snapshots after an intended output change
+
+Run the tests with `--snapshot-update` against the changed dwdparse checkout:
+
+    DWDPARSE_SRC=../dwdparse uv run --no-sync pytest --snapshot-update
+
+Review the diff of `tests/__snapshots__/` and open a pull request here.
+
+### Adding or replacing a frozen file
+
+Released files are never replaced. Download the new file set with
+`tools/freeze.py`, publish it as a new release tag, then change `RELEASE` in
+`tests/testdata.py`, the large cases in `tests/test_snapshots.py`, and
+regenerate the snapshots.
+
+### Attribution of the snapshots
+
+For the snapshots in `tests/__snapshots__/`:
+Based on data from Deutscher Wetterdienst, parsed and summarised.
+In the large-file digests, the free-text fields of the official warnings
+(headline, description, instruction) appear only as hashes.
