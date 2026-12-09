@@ -28,6 +28,8 @@ jobs:
         python-version: ["3.11", "3.14"]
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Check out dwdparse
         uses: actions/checkout@v7
         with:
@@ -40,6 +42,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
+          # A hand-started run may test any ref: it must not write caches
+          # that later scheduled runs restore
+          save-cache: ${{ github.event_name != 'workflow_dispatch' }}
       - name: Install dependencies
         run: uv sync --locked
       - name: Install the dwdparse checkout
@@ -53,6 +58,8 @@ jobs:
             echo "Tested dwdparse: \`$REPOSITORY\` at \`$REF\`"
             echo "Commit: \`$(git -C dwdparse-src rev-parse HEAD)\`"
           } >> "$GITHUB_STEP_SUMMARY"
+      # Safe to share with hand-started runs: every file is verified against
+      # the SHA-256 of the manifest each time it is used
       - name: Cache the frozen DWD files
         uses: actions/cache@v6
         with:

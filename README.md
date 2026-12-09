@@ -91,8 +91,11 @@ The release asset of `Z__C_EDZW_20261209130000_bda01,synop_bufr_GER_999999_99999
 
 Snapshot tests that pin everything the parsers of
 [dwdparse](https://github.com/jdemaeyer/dwdparse) emit, so that a change in
-parser output is noticed. They run against any dwdparse checkout; nothing of
-dwdparse is copied here.
+parser output is noticed. They run against any dwdparse checkout; no code of
+dwdparse is copied here. The snapshots of the small fixtures do contain the
+parsed content of dwdparse's own DWD fixtures (`tests/data`), including the
+text of the official warnings in those fixtures. Only the digest of the large
+CAP file stores warning text as hashes.
 
 What is checked:
 
