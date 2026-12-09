@@ -1,23 +1,35 @@
-import re
-from pathlib import Path
-
-import dwdparse
+from .srccheck import mismatches
 
 
-def _version(path):
-    text = (path / 'dwdparse' / '__init__.py').read_text(encoding='utf-8')
-    return re.search(r"^__version__ = ['\"]([^'\"]+)['\"]", text, re.M)[1]
+def _package(root, files):
+    root.mkdir()
+    for name, text in files.items():
+        (root / name).write_text(text)
+    return root
 
 
-def test_installed_dwdparse_is_the_checkout_under_test(src_dir):
-    src = src_dir
-    assert dwdparse.__version__ == _version(src), (
-        'dwdparse is not installed from DWDPARSE_SRC; run '
-        '`uv pip install --no-deps <DWDPARSE_SRC>`')
-    # The version can stay the same between commits: compare the code too
-    installed = Path(dwdparse.__file__).parent
-    for path in sorted((src / 'dwdparse').rglob('*.py')):
-        twin = installed / path.relative_to(src / 'dwdparse')
-        assert twin.is_file() and twin.read_bytes() == path.read_bytes(), (
-            f'{twin} differs from {path}; reinstall with '
-            '`uv pip install --no-deps <DWDPARSE_SRC>`')
+def test_identical_packages_match(tmp_path):
+    files = {'__init__.py': 'a = 1\n', 'units.py': 'b = 2\n'}
+    src = _package(tmp_path / 'src', files)
+    installed = _package(tmp_path / 'installed', files)
+    assert mismatches(src, installed) == []
+
+
+def test_changed_file_is_a_mismatch(tmp_path):
+    src = _package(tmp_path / 'src', {'units.py': 'b = 2\n'})
+    installed = _package(tmp_path / 'installed', {'units.py': 'b = 3\n'})
+    assert mismatches(src, installed) == ['units.py differs']
+
+
+def test_module_only_in_the_installed_copy_is_a_mismatch(tmp_path):
+    src = _package(tmp_path / 'src', {'a.py': ''})
+    installed = _package(tmp_path / 'installed', {'a.py': '', 'old.py': ''})
+    assert mismatches(src, installed) == [
+        'old.py is installed but not in the checkout']
+
+
+def test_module_only_in_the_checkout_is_a_mismatch(tmp_path):
+    src = _package(tmp_path / 'src', {'a.py': '', 'new.py': ''})
+    installed = _package(tmp_path / 'installed', {'a.py': ''})
+    assert mismatches(src, installed) == [
+        'new.py is in the checkout but not installed']
